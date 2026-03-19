@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Panel DODOSTORE</title>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-firestore.js"></script>
+
+<style>
+body{ font-family:'Segoe UI',Arial; padding:20px; background:#f9f9f9; }
+.hidden{ display:none; }
+form{ background:#fff; padding:30px; border-radius:12px; box-shadow:0 0 15px rgba(0,0,0,0.1); width:100%; max-width:400px; margin:auto; }
+input, textarea{ width:100%; padding:10px; margin:5px 0; border:1px solid #ccc; border-radius:6px; }
+button{ background:#000; color:#fff; padding:12px; border:none; border-radius:8px; cursor:pointer; margin-top:10px; }
+h1,h2{ text-align:center; }
+table{ width:100%; border-collapse:collapse; margin-top:20px; }
+table, th, td{ border:1px solid #ddd; }
+th, td{ padding:10px; text-align:center; }
+img{ max-width:80px; border-radius:6px; }
+.logout{ text-align:right; margin-bottom:20px; }
+</style>
+</head>
+<body>
+
+<!-- FORM LOGIN -->
+<div id="loginDiv">
+  <form id="loginForm">
+    <h2>Login Admin</h2>
+    <input type="email" id="email" placeholder="Email" required>
+    <input type="password" id="password" placeholder="Password" required>
+    <button type="submit">Login</button>
+  </form>
+</div>
+
+<!-- ADMIN DASHBOARD -->
+<div id="adminDiv" class="hidden">
+  <div class="logout">
+    <button id="logoutBtn">Logout</button>
+  </div>
+
+  <h1>Admin Panel DODOSTORE</h1>
+
+  <form id="formProduk">
+    <h3>Tambah / Edit Produk</h3>
+    <input type="hidden" id="produkId">
+    <input type="text" id="nama" placeholder="Nama Produk" required>
+    <textarea id="deskripsi" placeholder="Deskripsi Produk" required></textarea>
+    <input type="text" id="harga" placeholder="Harga" required>
+    <input type="text" id="gambar" placeholder="URL Gambar" required>
+    <button type="submit">Simpan</button>
+  </form>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Gambar</th>
+        <th>Nama</th>
+        <th>Deskripsi</th>
+        <th>Harga</th>
+        <th>Aksi</th>
+      </tr>
+    </thead>
+    <tbody id="produkList"></tbody>
+  </table>
+</div>
+
+<script>
+// ==== Firebase Config ====
+var firebaseConfig = {
+  apiKey: "AIzaSyDBlaWxBVEWToMKPRdWQXAQKAhdTcIPPcE",
+  authDomain: "dodo-3e045.firebaseapp.com",
+  projectId: "dodo-3e045",
+  storageBucket: "dodo-3e045.appspot.com",
+  messagingSenderId: "409967621505",
+  appId: "1:409967621505:web:1b8121a821c252df75e480"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+const loginDiv = document.getElementById('loginDiv');
+const adminDiv = document.getElementById('adminDiv');
+
+// ===== Login =====
+document.getElementById('loginForm').addEventListener('submit', e=>{
+  e.preventDefault();
+  const email = document.getElementById('email').value;
+  const password = document.getElementById('password').value;
+
+  auth.signInWithEmailAndPassword(email,password)
+  .catch(err=>{ alert("Login gagal: "+err.message); });
+});
+
+// ===== Logout =====
+document.getElementById('logoutBtn').addEventListener('click', ()=>{
+  auth.signOut();
+});
+
+// ===== Proteksi halaman =====
+auth.onAuthStateChanged(user=>{
+  if(user){
+    // login sukses → tampilkan admin
+    loginDiv.classList.add('hidden');
+    adminDiv.classList.remove('hidden');
+    loadProduk();
+  } else {
+    // belum login → tampilkan login
+    loginDiv.classList.remove('hidden');
+    adminDiv.classList.add('hidden');
+  }
+});
+
+// ===== CRUD Produk =====
+const form = document.getElementById('formProduk');
+const produkList = document.getElementById('produkList');
+
+form.addEventListener('submit', e=>{
+  e.preventDefault();
+  const id = document.getElementById('produkId').value;
+  const data = {
+    nama: document.getElementById('nama').value,
+    deskripsi: document.getElementById('deskripsi').value,
+    harga: document.getElementById('harga').value,
+    gambar: document.getElementById('gambar').value
+  };
+  if(id){
+    db.collection("produk").doc(id).set(data).then(()=>{
+      alert("Produk berhasil diupdate!");
+      form.reset();
+      document.getElementById('produkId').value="";
+    });
+  } else {
+    db.collection("produk").add(data).then(()=>{
+      alert("Produk berhasil ditambahkan!");
+      form.reset();
+    });
+  }
+});
+
+function loadProduk(){
+  db.collection("produk").onSnapshot(snapshot=>{
+    produkList.innerHTML="";
+    snapshot.forEach(doc=>{
+      const p = doc.data();
+      produkList.innerHTML+=`
+      <tr>
+        <td><img src="${p.gambar}"></td>
+        <td>${p.nama}</td>
+        <td>${p.deskripsi}</td>
+        <td>${p.harga}</td>
+        <td>
+          <button onclick="editProduk('${doc.id}')">Edit</button>
+          <button onclick="hapusProduk('${doc.id}')">Hapus</button>
+        </td>
+      </tr>`;
+    });
+  });
+}
+
+function editProduk(id){
+  db.collection("produk").doc(id).get().then(doc=>{
+    const p = doc.data();
+    document.getElementById('produkId').value = id;
+    document.getElementById('nama').value = p.nama;
+    document.getElementById('deskripsi').value = p.deskripsi;
+    document.getElementById('harga').value = p.harga;
+    document.getElementById('gambar').value = p.gambar;
+  });
+}
+
+function hapusProduk(id){
+  if(confirm("Yakin ingin menghapus produk ini?")){
+    db.collection("produk").doc(id).delete();
+  }
+}
+</script>
+
+</body>
+</html>
